@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyMuse — Personal Offline Music Player for Android &amp; Windows</title>
+  <meta name="description" content="Download MyMuse for Android and Windows. A calm, offline-first music player for the audio files already on your device. No account, no cloud, no ads." />
+  <meta name="theme-color" content="#141110" />
+  <link rel="icon" type="image/png" href="assets/mymuse_icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <a class="skip-link" href="#download">Skip to downloads</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="MyMuse home">
+        <img src="assets/mymuse_icon.png" alt="" width="34" height="34" class="brand-icon" />
+        <span class="brand-word">MyMuse</span>
+        <span class="brand-ver">v1.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#capsule">Sound Capsule</a>
+        <a href="#platforms">Phone &amp; Laptop</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to light theme" title="Toggle warm dark / light theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <a class="btn btn-primary btn-sm" href="#download">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Asymmetric Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <p class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Offline local music player · Android &amp; Windows
+          </p>
+          <h1>Your music.<br />On your <em>terms.</em></h1>
+          <p class="hero-lead">
+            A warm, focused player built strictly for the audio files already sitting on your phone or laptop.
+            No account. No cloud. No streaming feed fighting for your attention.
+          </p>
+
+          <div class="hero-cta-row">
+            <a id="primaryCta" class="btn btn-primary btn-lg" href="downloads/MyMuse-1.0.0-arm64-v8a.apk" download>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span id="primaryCtaLabel">Download for Android</span>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#download">All platforms &amp; builds</a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Free &amp; private</span>
+            <span aria-hidden="true">·</span>
+            <span>MP3 · M4A · FLAC · WAV · OGG</span>
+            <span aria-hidden="true">·</span>
+            <span>Zero tracking</span>
+          </div>
+        </div>
+
+        <!-- Interactive Dual-Device Showcase -->
+        <div class="hero-stage reveal delay-1" aria-label="Interactive MyMuse player preview">
+          <div class="stage-glow" aria-hidden="true"></div>
+
+          <!-- Windows Desktop Window Frame -->
+          <div class="desktop-mock">
+            <div class="mock-titlebar">
+              <div class="mock-title-left">
+                <img src="assets/mymuse_icon.png" alt="" width="16" height="16" />
+                <span>MyMuse — Library</span>
+              </div>
+              <div class="mock-win-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
+
+            <div class="mock-body">
+              <aside class="mock-sidebar" aria-hidden="true">
+                <div class="mock-nav active">Library</div>
+                <div class="mock-nav">Search</div>
+                <div class="mock-nav">Playlists</div>
+                <div class="mock-sep"></div>
+                <div class="mock-nav">Liked Songs</div>
+                <div class="mock-nav">Sound Capsule</div>
+              </aside>
+
+              <div class="mock-main">
+                <div class="mock-table-head">
+                  <span>TITLE</span>
+                  <span>ARTIST</span>
+                  <span class="right">TIME</span>
+                </div>
+                <div id="demoTrackList" class="mock-tracks" role="listbox" aria-label="Preview tracks"></div>
+              </div>
+            </div>
+
+            <div class="mock-bar">
+              <div class="mock-bar-info">
+                <div id="mockArt" class="mini-art" aria-hidden="true"></div>
+                <div class="min-w-0">
+                  <div id="mockTitle" class="mock-song-title">Warm Horizon</div>
+                  <div id="mockArtist" class="mock-song-artist">MyMuse Lab</div>
+                </div>
+                <button id="mockLike" class="mock-icon-btn" type="button" aria-label="Toggle like preview track" aria-pressed="true">♥</button>
+              </div>
+
+              <div class="mock-transport">
+                <div class="mock-controls">
+                  <button id="mockPrev" class="mock-icon-btn" type="button" aria-label="Previous preview track">‹</button>
+                  <button id="mockPlay" class="mock-play-btn" type="button" aria-label="Play preview">▶</button>
+                  <button id="mockNext" class="mock-icon-btn" type="button" aria-label="Next preview track">›</button>
+                  <button id="mockRepeat" class="mock-icon-btn repeat-btn" type="button" aria-label="Cycle repeat mode">↻</button>
+                </div>
+                <div class="mock-progress-row">
+                  <span id="mockElapsed">0:00</span>
+                  <input id="mockSeek" type="range" min="0" max="100" value="28" aria-label="Seek preview position" />
+                  <span id="mockRemain">-1:42</span>
+                </div>
+              </div>
+
+              <button id="soundToggle" class="sound-pill" type="button" aria-pressed="false" title="Optional gentle chord preview via Web Audio">
+                Audio Off
+              </button>
+            </div>
+          </div>
+
+          <!-- Overlapping Phone Mini-Player -->
+          <div class="phone-mock" aria-hidden="true">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="phone-eyebrow">NOW PLAYING</div>
+              <div id="phoneArt" class="phone-art">
+                <div class="wave-bars">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <div id="phoneTitle" class="phone-title">Warm Horizon</div>
+              <div id="phoneArtist" class="phone-artist">MyMuse Lab</div>
+              <div class="phone-bar">
+                <div id="phoneProgress" class="phone-bar-fill"></div>
+              </div>
+              <div class="phone-status" id="phoneStatus">Repeat off · Offline</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download / Install Hub -->
+    <section id="download" class="section download-section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Get MyMuse</p>
+          <h2>Install on your phone &amp; laptop.</h2>
+          <p class="section-sub">
+            One unified player across Android phones and Windows laptops. Choose your device below — no sign-up walls or installer bloat.
+          </p>
+        </div>
+
+        <div class="platform-grid">
+          <!-- Android Card (Real built APKs!) -->
+          <article class="install-card install-card-featured">
+            <div class="card-top">
+              <div class="platform-badge">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>Android Phone</span>
+              </div>
+              <span class="status-pill status-live">Release APK Ready</span>
+            </div>
+
+            <h3>MyMuse for Android</h3>
+            <p class="card-desc">
+              Slim release APK with MediaStore scanning, cached album art, lock-screen controls, background playback, and swipe-left-to-queue.
+            </p>
+
+            <a class="btn btn-primary btn-block btn-lg" href="downloads/MyMuse-1.0.0-arm64-v8a.apk" download>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download APK (arm64-v8a · 22.9 MB)
+            </a>
+            <p class="card-hint">Recommended for almost all modern Android phones (Android 7+).</p>
+
+            <div class="variant-list">
+              <div class="variant-row">
+                <div>
+                  <strong>Older 32-bit Android</strong>
+                  <span>armeabi-v7a · 20.2 MB</span>
+                </div>
+                <a class="btn btn-outline btn-sm" href="downloads/MyMuse-1.0.0-armeabi-v7a.apk" download>Download</a>
+              </div>
+              <div class="variant-row">
+                <div>
+                  <strong>Emulator / x86_64</strong>
+                  <span>x86_64 · 24.1 MB</span>
+                </div>
+                <a class="btn btn-outline btn-sm" href="downloads/MyMuse-1.0.0-x86_64.apk" download>Download</a>
+              </div>
+            </div>
+
+            <div class="checksum-box">
+              <div class="checksum-head">
+                <span>SHA-256 (arm64-v8a)</span>
+                <button class="copy-btn" type="button" data-copy="6f45103c957f9c6a34aee944e0311d32f54d6a975a7c714cfc9e8536c1880b18">Copy</button>
+              </div>
+              <code>6f45103c957f9c6a34aee944e0311d32f54d6a975a7c714cfc9e8536c1880b18</code>
+            </div>
+
+            <ol class="steps-mini">
+              <li>Download the APK to your phone and tap to open.</li>
+              <li>Allow installation from your browser or Files app if prompted.</li>
+              <li>Grant audio access on first launch to scan your local songs.</li>
+            </ol>
+          </article>
+
+          <!-- Windows Card (Honest build status + one-click commands) -->
+          <article class="install-card">
+            <div class="card-top">
+              <div class="platform-badge">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>Windows Laptop</span>
+              </div>
+              <span class="status-pill status-pending">Installer Script Ready</span>
+            </div>
+
+            <h3>MyMuse for Windows</h3>
+            <p class="card-desc">
+              Desktop layout with a collapsible sidebar, song table, Queue &amp; Lyrics side panel, right-click menus, keyboard shortcuts, and SMTC media keys.
+            </p>
+
+            <div class="win-notice">
+              <strong>Installer pending one-time Windows build</strong>
+              <p>
+                Windows source code, custom icon, and the Inno Setup script (<code>windows/installer/mymuse.iss</code>) are complete.
+                Enable Developer Mode and VS <em>C++ CMake tools</em> on your PC to compile <code>MyMuse-Setup-1.0.0-x64.exe</code> locally.
+              </p>
+            </div>
+
+            <div class="code-panel">
+              <div class="code-panel-head">
+                <span>Build Windows release + installer</span>
+                <button class="copy-btn" type="button" data-copy="start ms-settings:developers&#10;# Install C++ CMake tools in Visual Studio Installer, then:&#10;flutter build windows --release&#10;iscc windows\installer\mymuse.iss">Copy commands</button>
+              </div>
+              <pre><code>start ms-settings:developers
+# Install "C++ CMake tools for Windows" in VS Installer, then:
+flutter build windows --release
+iscc windows\installer\mymuse.iss</code></pre>
+            </div>
+
+            <ol class="steps-mini">
+              <li>Once compiled, drop <code>MyMuse-Setup-1.0.0-x64.exe</code> into <code>downloads/</code>.</li>
+              <li>Runs per-user in <code>%LOCALAPPDATA%\Programs\MyMuse</code> (no admin needed).</li>
+              <li>Pick one or more music folders on first run — scans off the UI thread.</li>
+            </ol>
+
+            <div class="shortcut-strip" aria-label="Windows keyboard shortcuts">
+              <span class="kbd-item"><kbd>Space</kbd> Play</span>
+              <span class="kbd-item"><kbd>Ctrl</kbd>+<kbd>→</kbd> Next</span>
+              <span class="kbd-item"><kbd>Q</kbd> Queue</span>
+              <span class="kbd-item"><kbd>L</kbd> Lyrics</span>
+              <span class="kbd-item"><kbd>R</kbd> Repeat</span>
+              <span class="kbd-item"><kbd>Ctrl</kbd>+<kbd>F</kbd> Search</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Feature Bento -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Built for personal listening</p>
+          <h2>Everything your files deserve.<br />Nothing they don’t.</h2>
+        </div>
+
+        <div class="bento">
+          <article class="bento-card bento-wide">
+            <span class="bento-tag">Offline Library</span>
+            <h3>Reads the music you already own without stalling.</h3>
+            <p>
+              Folder walks and tag reads run off the UI thread with live progress and instant cancel. Rescans update rows in place so your likes, playlists, lyrics, and metadata edits never disappear — and moved files match automatically by size, duration, and tags.
+            </p>
+            <div class="format-row" aria-label="Supported audio formats">
+              <span>MP3</span><span>M4A</span><span>FLAC</span><span>WAV</span><span>OGG</span><span>OPUS</span><span>AAC</span>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag">Playlists &amp; Likes</span>
+            <h3>Sort to explore. Save when you mean it.</h3>
+            <p>
+              View-only sorting keeps your manual order safe until you click <strong>Save this order</strong>. Drag handles and visible Move up/down buttons work side by side. <strong>Liked Songs</strong> stays pinned and protected.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag">Details &amp; Lyrics</span>
+            <h3>Never alters your audio files silently.</h3>
+            <p>
+              Title, artist, album, artwork, and plain-text lyrics save inside MyMuse’s SQLite database by default. Writing back into the audio file is always a separate, confirmed action — with a one-tap reset to file tags.
+            </p>
+          </article>
+
+          <article class="bento-card bento-wide accent-surface">
+            <span class="bento-tag">Queue &amp; Accessibility</span>
+            <h3>Every gesture has a visible &amp; keyboard twin.</h3>
+            <p>
+              Swipe left on a phone to enqueue with Undo, or use right-click menus and shortcuts on Windows. Save any queue as a playlist, clear with one click, and skip missing or corrupt files cleanly with clear error messages.
+            </p>
+            <div class="mini-rule-list">
+              <span>✓ Repeat off / all / one</span>
+              <span>✓ Deliberately no shuffle in v1</span>
+              <span>✓ TalkBack &amp; Narrator labels</span>
+              <span>✓ Warm Dark &amp; Warm Light themes</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sound Capsule Feature Section -->
+    <section id="capsule" class="section capsule-section">
+      <div class="container capsule-grid">
+        <div class="capsule-copy">
+          <p class="eyebrow">Sound Capsule</p>
+          <h2>Private listening stats that never leave your device.</h2>
+          <p>
+            Track today’s minutes, monthly summaries, your most active day, top five tracks, and top five artists — stored strictly in local SQLite.
+          </p>
+          <p class="muted-note">
+            <strong>Honest play rule:</strong> a play counts after <strong>30 seconds</strong> of actual listening, or when a shorter track finishes naturally. Seeking forward never counts as listened time, and stats begin accumulating the day you install MyMuse.
+          </p>
+        </div>
+
+        <div class="capsule-card" aria-label="Sample Sound Capsule summary chart">
+          <div class="capsule-stats-row">
+            <div>
+              <span class="cap-label">Today</span>
+              <strong class="cap-val">42 min</strong>
+            </div>
+            <div>
+              <span class="cap-label">This month</span>
+              <strong class="cap-val">18 hr 20 min</strong>
+            </div>
+            <div>
+              <span class="cap-label">Plays</span>
+              <strong class="cap-val">194</strong>
+            </div>
+          </div>
+
+          <div id="capsuleBars" class="cap-chart" aria-hidden="true"></div>
+
+          <div class="cap-top-list">
+            <div class="cap-top-row">
+              <span class="cap-rank">1</span>
+              <span class="cap-name">Warm Horizon · MyMuse Lab</span>
+              <span class="cap-count">34 plays</span>
+            </div>
+            <div class="cap-top-row">
+              <span class="cap-rank">2</span>
+              <span class="cap-name">夜明け (Dawn) · テスト音楽</span>
+              <span class="cap-count">27 plays</span>
+            </div>
+            <div class="cap-top-row">
+              <span class="cap-rank">3</span>
+              <span class="cap-name">Drift Signal · Studio North</span>
+              <span class="cap-count">19 plays</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phone vs Laptop Compare -->
+    <section id="platforms" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Tailored per screen</p>
+          <h2>Touch-first on phones.<br />Keyboard-first on laptops.</h2>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card">
+            <h3>On Android phones</h3>
+            <ul>
+              <li>Bottom navigation: <strong>Library, Search, Playlists</strong></li>
+              <li>Persistent mini-player above nav; tap for full <strong>Now Playing</strong></li>
+              <li><strong>Liked Songs</strong> &amp; <strong>Sound Capsule</strong> right inside Library</li>
+              <li>Swipe left on any track to add to queue with <strong>Undo</strong></li>
+              <li>Lock-screen controls, headset buttons &amp; auto-pause on unplug</li>
+            </ul>
+          </div>
+          <div class="compare-card">
+            <h3>On Windows laptops</h3>
+            <ul>
+              <li>Collapsible left sidebar + spacious main song table</li>
+              <li>Columns for <strong>Title, Artist, Album, Date added, Time</strong></li>
+              <li>Dedicated right side panel for <strong>Queue</strong> &amp; <strong>Lyrics</strong></li>
+              <li>Bottom playback bar with volume, seek &amp; repeat toggle</li>
+              <li>Right-click context menus + global keyboard shortcuts</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section faq-section">
+      <div class="container faq-wrap">
+        <div class="section-head">
+          <p class="eyebrow">Questions</p>
+          <h2>Good to know before installing.</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Does MyMuse require an account, internet, or subscription?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              No. MyMuse runs 100% offline with zero accounts, zero subscriptions, zero ads, and zero analytics servers.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Which Android APK should I download?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              Pick <strong>arm64-v8a (22.9 MB)</strong> — it works on virtually every Android phone made in the last 8 years. Choose <strong>armeabi-v7a</strong> only for older 32-bit devices, or <strong>x86_64</strong> for desktop emulators.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Why isn’t the Windows .exe download button active yet?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              The Windows app code, custom icon, and Inno Setup installer script (<code>windows/installer/mymuse.iss</code>) are finished. Compiling the binary requires enabling Windows Developer Mode and installing Visual Studio’s <em>C++ CMake tools for Windows</em> — then run the copy-paste commands in the Windows card above.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Does editing song details or lyrics change my audio files?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              Not automatically. Edits save inside MyMuse’s local database first. Writing tags or cover art into the actual file only runs when you explicitly choose <strong>Write to audio file</strong> and confirm.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Can MyMuse stream Spotify or download music from YouTube / Snaptube?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a" hidden>
+              No — by design. MyMuse strictly plays local audio files you already have on your device. Cloud sync, iOS/macOS, online biographies, and synced lyrics are out of scope for v1.0.0.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/mymuse_icon.png" alt="" width="28" height="28" />
+        <div>
+          <strong>MyMuse</strong>
+          <p>Offline local music player for Android &amp; Windows · v1.0.0</p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="#download">Downloads</a>
+        <a href="#features">Features</a>
+        <a href="#capsule">Sound Capsule</a>
+        <a href="#faq">FAQ</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
