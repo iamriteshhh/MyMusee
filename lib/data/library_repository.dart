@@ -93,7 +93,9 @@ class LibraryRepository {
               title: Value(file.title),
               artist: Value(file.artist),
               album: Value(file.album),
-              durationMs: Value(file.durationMs),
+              durationMs: Value(
+                file.durationMs > 0 ? file.durationMs : existing.durationMs,
+              ),
               year: Value(file.year),
               trackNumber: Value(file.trackNumber),
               genre: Value(file.genre),
@@ -103,6 +105,8 @@ class LibraryRepository {
               artworkPath: Value(file.artworkPath ?? existing.artworkPath),
               format: Value(file.format ?? existing.format),
               isMissing: const Value(false),
+              // A rescan gives files that failed to play another chance.
+              isUnsupported: const Value(false),
             ),
           );
         } else {
@@ -272,7 +276,8 @@ class LibraryRepository {
               updateArtwork ? _emptyToNull(artworkPath) : existing?.artworkPath,
             ),
             lyrics:
-                Value(updateLyrics ? _emptyToNull(lyrics) : existing?.lyrics),
+                // An empty string means "cleared by the user" and hides embedded lyrics.
+                Value(updateLyrics ? lyrics?.trim() : existing?.lyrics),
             updatedAtMs: Value(now),
           ),
         );
@@ -348,6 +353,7 @@ class LibraryRepository {
         sizeBytes: Value(file.sizeBytes),
         modifiedMs: Value(file.modifiedMs),
         isMissing: const Value(false),
+        isUnsupported: const Value(false),
         artworkPath:
             file.artworkPath != null ? Value(file.artworkPath) : const Value.absent(),
         format: file.format != null ? Value(file.format) : const Value.absent(),

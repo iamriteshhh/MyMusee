@@ -17,9 +17,6 @@ class MiniPlayer extends StatelessWidget {
 
     final scheme = Theme.of(context).colorScheme;
     final totalMs = playback.duration.inMilliseconds;
-    final progress = totalMs > 0
-        ? (playback.position.inMilliseconds / totalMs).clamp(0.0, 1.0)
-        : 0.0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -87,11 +84,16 @@ class MiniPlayer extends StatelessWidget {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 2.5,
-                  backgroundColor: scheme.outlineVariant,
-                  color: scheme.primary,
+                ValueListenableBuilder(
+                  valueListenable: playback.positionNotifier,
+                  builder: (_, position, _) => LinearProgressIndicator(
+                    value: totalMs > 0
+                        ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0)
+                        : 0.0,
+                    minHeight: 2.5,
+                    backgroundColor: scheme.outlineVariant,
+                    color: scheme.primary,
+                  ),
                 ),
               ],
             ),

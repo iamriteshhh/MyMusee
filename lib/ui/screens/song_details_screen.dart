@@ -31,9 +31,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _titleCtrl = TextEditingController(text: widget.track.displayTitle);
-    _artistCtrl = TextEditingController(text: widget.track.displayArtist);
-    _albumCtrl = TextEditingController(text: widget.track.displayAlbum);
+    _titleCtrl = TextEditingController(text: widget.track.editableTitle);
+    _artistCtrl = TextEditingController(text: widget.track.editableArtist);
+    _albumCtrl = TextEditingController(text: widget.track.editableAlbum);
     _artistNoteCtrl = TextEditingController();
     _albumNoteCtrl = TextEditingController();
     _loadNotes();
@@ -106,7 +106,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
     ColorScheme scheme,
   ) {
     final previewArt =
-        _artworkChanged ? _pendingArtworkPath : track.effectiveArtworkPath;
+        _artworkChanged
+            ? (_pendingArtworkPath ?? track.artworkPath)
+            : track.effectiveArtworkPath;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -183,13 +185,15 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                             icon: const Icon(Icons.image_outlined),
                             label: const Text('Change artwork'),
                           ),
-                          if (previewArt != null)
+                          if (_artworkChanged
+                              ? _pendingArtworkPath != null
+                              : track.overrideArtworkPath != null)
                             TextButton(
                               onPressed: () => setState(() {
                                 _pendingArtworkPath = null;
                                 _artworkChanged = true;
                               }),
-                              child: const Text('Clear artwork'),
+                              child: const Text('Use original artwork'),
                             ),
                         ],
                       ),
@@ -300,9 +304,9 @@ class _SongDetailsScreenState extends State<SongDetailsScreen> {
                               );
                           if (fresh != null) {
                             setState(() {
-                              _titleCtrl.text = fresh.displayTitle;
-                              _artistCtrl.text = fresh.displayArtist;
-                              _albumCtrl.text = fresh.displayAlbum;
+                              _titleCtrl.text = fresh.editableTitle;
+                              _artistCtrl.text = fresh.editableArtist;
+                              _albumCtrl.text = fresh.editableAlbum;
                               _pendingArtworkPath = null;
                               _artworkChanged = false;
                             });

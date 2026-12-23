@@ -36,6 +36,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   just_audio: ^0.10.6
+  just_audio_platform_interface: ^4.6.0
   just_audio_windows: ^0.2.4
   audio_service: ^0.18.19
   audio_service_win: ^0.1.0

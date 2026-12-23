@@ -30,14 +30,14 @@ class PlaybackController extends ChangeNotifier {
   final Future<void> Function() _onStatsChanged;
   final Future<void> Function(int trackId) _onUnsupportedTrack;
 
-  final PlaySessionTracker _tracker = PlaySessionTracker();
+  PlaySessionTracker _tracker = PlaySessionTracker();
+  Future<void> _flushChain = Future<void>.value();
   final List<StreamSubscription<dynamic>> _subs = [];
 
   List<TrackEntry> _queue = const [];
   TrackEntry? _currentTrack;
   int _currentIndex = -1;
   bool _isPlaying = false;
-  Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   RepeatModeOption _repeatMode = RepeatModeOption.off;
   double _volume = 1.0;
@@ -49,7 +49,11 @@ class PlaybackController extends ChangeNotifier {
   TrackEntry? get currentTrack => _currentTrack;
   int get currentIndex => _currentIndex;
   bool get isPlaying => _isPlaying;
-  Duration get position => _position;
+  Duration get position => positionNotifier.value;
+
+  /// Position ticks several times per second, so it has its own listenable.
+  /// The controller itself only notifies when something else changes.
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   Duration get duration =>
       _duration > Duration.zero ? _duration : (_currentTrack?.duration ?? Duration.zero);
   RepeatModeOption get repeatMode => _repeatMode;
@@ -68,20 +72,13 @@ class PlaybackController extends ChangeNotifier {
       notifyListeners();
     }));
 
-    _subs.add(_handler.currentTrackStream.listen((track) async {
-      final prevId = _tracker.activeTrackId;
-      if (track?.id != prevId) {
-        await _flushActiveSession();
-        if (track != null && track.id > 0) {
-          _tracker.startTrack(
-            trackId: track.id,
-            trackDuration: track.duration,
-            now: DateTime.now(),
-          );
-          _lastFlushedSeconds = 0;
-        } else {
-          _tracker.reset();
-        }
+    _subs.add(_handler.currentTrackStream.listen((track) {
+      final previous = _currentTrack;
+      if (track?.id != previous?.id) {
+        _startSession(track);
+        _duration = Duration.zero;
+        // Not on restore (no previous track), which would lose the saved position.
+        if (previous != null) _persistPosition(Duration.zero);
       }
       _currentTrack = track;
       _persistQueueState();
@@ -94,17 +91,18 @@ class PlaybackController extends ChangeNotifier {
     }));
 
     _subs.add(_handler.playbackState.listen((state) {
-      final wasPlaying = _isPlaying;
+      if (state.playing == _isPlaying) return;
       _isPlaying = state.playing;
-      if (wasPlaying && !_isPlaying) {
+      if (!_isPlaying) {
         _tracker.onPaused();
         _flushActiveSession();
+        _persistPosition(_handler.position);
       }
       notifyListeners();
     }));
 
     _subs.add(_handler.positionStream.listen((pos) {
-      _position = pos;
+      positionNotifier.value = pos;
       if (_currentTrack != null && _currentTrack!.id > 0) {
         _tracker.onPositionUpdate(position: pos, isPlaying: _isPlaying);
         final sec = _tracker.accumulated.inSeconds;
@@ -112,12 +110,10 @@ class PlaybackController extends ChangeNotifier {
           _flushActiveSession();
         }
       }
-      final now = DateTime.now();
-      if (now.difference(_lastPersistAt).inSeconds >= 5) {
-        _lastPersistAt = now;
-        _db.setStateValue('queue_position_ms', '${pos.inMilliseconds}');
+      if (_isPlaying &&
+          DateTime.now().difference(_lastPersistAt).inSeconds >= 5) {
+        _persistPosition(pos);
       }
-      notifyListeners();
     }));
 
     _subs.add(_handler.durationStream.listen((dur) {
@@ -128,11 +124,13 @@ class PlaybackController extends ChangeNotifier {
 
     _subs.add(_handler.seekEventStream.listen((target) {
       _tracker.onSeek(target);
+      _persistPosition(target);
     }));
 
-    _subs.add(_handler.completedTrackStream.listen((_) async {
+    _subs.add(_handler.completedTrackStream.listen((_) {
       _tracker.onTrackCompleted();
-      await _flushActiveSession();
+      // The same track may play again (repeat one): that is a new play.
+      _startSession(_currentTrack);
     }));
 
     _subs.add(_handler.repeatModeStream.listen((mode) {
@@ -169,7 +167,8 @@ class PlaybackController extends ChangeNotifier {
     try {
       final ids = (jsonDecode(idsJson) as List<dynamic>).cast<int>();
       final tracks = await _libraryRepo.getTracksByIds(ids);
-      if (tracks.isEmpty) return;
+      // The user may already have started a song while this was loading.
+      if (tracks.isEmpty || _handler.currentTrack != null) return;
       final savedIndex =
           int.tryParse(await _db.getStateValue('queue_index') ?? '0') ?? 0;
       final savedPosMs =
@@ -225,32 +224,60 @@ class PlaybackController extends ChangeNotifier {
     _handler.refreshTrackMetadata(tracks);
   }
 
-  Future<void> _flushActiveSession() async {
-    if (!_tracker.hasPendingData) return;
-    final trackId = _tracker.activeTrackId;
-    final startedAt = _tracker.startedAt;
+  /// Saves the running session and starts a fresh one for [track].
+  void _startSession(TrackEntry? track) {
+    _flushActiveSession();
+    _tracker = PlaySessionTracker();
+    _lastFlushedSeconds = 0;
+    if (track != null && track.id > 0) {
+      _tracker.startTrack(
+        trackId: track.id,
+        trackDuration: track.duration,
+        now: DateTime.now(),
+      );
+    }
+  }
+
+  /// Writes run one after another: two parallel first writes of one session
+  /// would insert two rows and count the play twice.
+  Future<void> _flushActiveSession() {
+    final tracker = _tracker;
+    _lastFlushedSeconds = tracker.accumulated.inSeconds;
+    return _flushChain = _flushChain
+        .then((_) => _writeSession(tracker))
+        .catchError((Object e) => debugPrint('Saving listening stats failed: $e'));
+  }
+
+  Future<void> _writeSession(PlaySessionTracker tracker) async {
+    if (!tracker.hasPendingData) return;
+    final trackId = tracker.activeTrackId;
+    final startedAt = tracker.startedAt;
     if (trackId == null || startedAt == null || trackId <= 0) return;
 
-    final secs = _tracker.accumulated.inSeconds;
-    if (secs <= 0 && !_tracker.counted) return;
+    final secs = tracker.accumulated.inSeconds;
+    if (secs <= 0 && !tracker.counted) return;
 
     final rowId = await _statsRepo.upsertSession(
-      existingRowId: _tracker.sessionRowId,
+      existingRowId: tracker.sessionRowId,
       trackId: trackId,
       startedAt: startedAt,
-      localDate: _tracker.localDate,
+      localDate: tracker.localDate,
       secondsListened: secs,
-      counted: _tracker.counted,
+      counted: tracker.counted,
     );
-    _tracker.attachRowId(rowId);
-    _lastFlushedSeconds = secs;
+    tracker.attachRowId(rowId);
     await _onStatsChanged();
+  }
+
+  void _persistPosition(Duration position) {
+    _lastPersistAt = DateTime.now();
+    _db.setStateValue('queue_position_ms', '${position.inMilliseconds}');
   }
 
   Future<void> _persistQueueState() async {
     final ids = [for (final t in _queue) if (t.id > 0) t.id];
     await _db.setStateValue('queue_track_ids', jsonEncode(ids));
-    await _db.setStateValue('queue_index', '$_currentIndex');
+    await _db.setStateValue('queue_index', '${_handler.currentIndex}');
   }
 
   @override
@@ -259,6 +286,7 @@ class PlaybackController extends ChangeNotifier {
     for (final s in _subs) {
       s.cancel();
     }
+    positionNotifier.dispose();
     super.dispose();
   }
 }

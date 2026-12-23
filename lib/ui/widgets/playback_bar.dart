@@ -36,12 +36,9 @@ class _DesktopPlaybackBarState extends State<DesktopPlaybackBar> {
     final track = playback.currentTrack;
     final scheme = Theme.of(context).colorScheme;
     final durationMs = playback.duration.inMilliseconds.toDouble();
-    final currentMs = (_dragValueMs ?? playback.position.inMilliseconds.toDouble())
-        .clamp(0.0, durationMs > 0 ? durationMs : 1.0);
-    final shownPosition = Duration(milliseconds: currentMs.round());
 
     return Container(
-      height: 86,
+      height: 96,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -166,56 +163,69 @@ class _DesktopPlaybackBarState extends State<DesktopPlaybackBar> {
                     ),
                   ],
                 ),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 42,
-                      child: Text(
-                        formatDuration(shownPosition),
-                        textAlign: TextAlign.right,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                ValueListenableBuilder(
+                  valueListenable: playback.positionNotifier,
+                  builder: (context, position, _) {
+                    final currentMs =
+                        (_dragValueMs ?? position.inMilliseconds.toDouble())
+                            .clamp(0.0, durationMs > 0 ? durationMs : 1.0);
+                    final shownPosition =
+                        Duration(milliseconds: currentMs.round());
+                    return SizedBox(
+                      height: 28,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 42,
+                            child: Text(
+                              formatDuration(shownPosition),
+                              textAlign: TextAlign.right,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
                             ),
-                      ),
-                    ),
-                    Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 5,
                           ),
-                        ),
-                        child: Slider(
-                          value: currentMs,
-                          max: durationMs > 0 ? durationMs : 1.0,
-                          onChanged: track == null || durationMs <= 0
-                              ? null
-                              : (v) => setState(() => _dragValueMs = v),
-                          onChangeEnd: track == null || durationMs <= 0
-                              ? null
-                              : (v) async {
-                                  await playback
-                                      .seek(Duration(milliseconds: v.round()));
-                                  if (mounted) {
-                                    setState(() => _dragValueMs = null);
-                                  }
-                                },
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                        formatRemaining(shownPosition, playback.duration),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 3,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 5,
+                                ),
+                              ),
+                              child: Slider(
+                                value: currentMs,
+                                max: durationMs > 0 ? durationMs : 1.0,
+                                onChanged: track == null || durationMs <= 0
+                                    ? null
+                                    : (v) => setState(() => _dragValueMs = v),
+                                onChangeEnd: track == null || durationMs <= 0
+                                    ? null
+                                    : (v) async {
+                                        await playback
+                                            .seek(Duration(milliseconds: v.round()));
+                                        if (mounted) {
+                                          setState(() => _dragValueMs = null);
+                                        }
+                                      },
+                              ),
                             ),
+                          ),
+                          SizedBox(
+                            width: 48,
+                            child: Text(
+                              formatRemaining(shownPosition, playback.duration),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -255,11 +265,13 @@ class _DesktopPlaybackBarState extends State<DesktopPlaybackBar> {
                   size: 18,
                   color: scheme.onSurfaceVariant,
                 ),
-                SizedBox(
-                  width: 96,
-                  child: Slider(
-                    value: playback.volume,
-                    onChanged: playback.setVolume,
+                Flexible(
+                  child: SizedBox(
+                    width: 96,
+                    child: Slider(
+                      value: playback.volume,
+                      onChanged: playback.setVolume,
+                    ),
                   ),
                 ),
               ],

@@ -33,7 +33,17 @@ class MyMuseAudioHandler extends BaseAudioHandler
   final List<TrackEntry> _tracks = <TrackEntry>[];
   int _currentIndex = -1;
   RepeatModeOption _repeatMode = RepeatModeOption.off;
-  bool _handlingTransition = false;
+  double _userVolume = 1.0;
+
+  /// Identifies the newest load. A load that finds a newer token was superseded.
+  int _loadToken = 0;
+
+  /// Token of the last load that succeeded. While it differs from [_loadToken],
+  /// completion and error events belong to an old or failed source.
+  int _readyToken = 0;
+
+  /// Completes with the error of the running load. See [_loadTrackAtIndex].
+  Completer<void>? _loadFailure;
   bool _wasPlayingBeforeInterruption = false;
 
   final StreamController<List<TrackEntry>> _queueTracksController =
@@ -93,7 +103,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
         if (event.begin) {
           switch (event.type) {
             case AudioInterruptionType.duck:
-              _player.setVolume(0.35);
+              _player.setVolume(_userVolume * 0.35);
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:
               _wasPlayingBeforeInterruption = _player.playing;
@@ -104,7 +114,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
         } else {
           switch (event.type) {
             case AudioInterruptionType.duck:
-              _player.setVolume(1.0);
+              _player.setVolume(_userVolume);
             case AudioInterruptionType.pause:
               if (_wasPlayingBeforeInterruption) {
                 _wasPlayingBeforeInterruption = false;
@@ -134,11 +144,22 @@ class MyMuseAudioHandler extends BaseAudioHandler
       }
     });
     _player.processingStateStream.listen((state) {
-      if (state == ProcessingState.completed && !_handlingTransition) {
+      if (state == ProcessingState.completed && _readyToken == _loadToken) {
         _handleTrackCompleted();
       }
     });
     _player.errorStream.listen((err) {
+      if (_readyToken != _loadToken) {
+        // _loadTrackAtIndex reports and skips files that fail to load. Android
+        // also rejects the load call, and its event may arrive during the next
+        // load; Windows sends only this event and never finishes the load
+        // (see WindowsAudioPlatform).
+        final failure = _loadFailure;
+        if (Platform.isWindows && failure != null && !failure.isCompleted) {
+          failure.completeError(err);
+        }
+        return;
+      }
       final current = currentTrack;
       final name = current != null ? current.displayTitle : 'audio file';
       _noticeController.add(
@@ -148,7 +169,10 @@ class MyMuseAudioHandler extends BaseAudioHandler
           message: 'Cannot play "$name": ${err.message ?? "Unsupported or inaccessible format"}',
         ),
       );
-      _advanceSkippingUnplayable(fromIndex: _currentIndex);
+      _advanceSkippingUnplayable(
+        fromIndex: _currentIndex,
+        wrap: _repeatMode == RepeatModeOption.all,
+      );
     });
   }
 
@@ -172,7 +196,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
     }
 
     final safeStart = startIndex.clamp(0, _tracks.length - 1);
-    final playableIdx = _findPlayableIndex(safeStart, forward: true);
+    final playableIdx = _findPlayableIndex(safeStart);
     if (playableIdx == -1) {
       _currentIndex = -1;
       _emitCurrentTrack();
@@ -185,10 +209,21 @@ class MyMuseAudioHandler extends BaseAudioHandler
       return;
     }
 
-    await _loadTrackAtIndex(
+    if (playableIdx != safeStart) {
+      final skipped = _tracks[safeStart];
+      _noticeController.add(
+        PlaybackNotice(
+          trackId: skipped.id,
+          message: 'Skipped unavailable file: "${skipped.displayTitle}".',
+        ),
+      );
+    }
+
+    await _playAt(
       playableIdx,
       autoPlay: autoPlay,
-      initialPosition: initialPosition,
+      initialPosition:
+          playableIdx == safeStart ? initialPosition : Duration.zero,
     );
   }
 
@@ -198,7 +233,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
     final insertedAt = _tracks.length - 1;
     _emitQueue();
     if (_currentIndex == -1) {
-      await _loadTrackAtIndex(insertedAt, autoPlay: true);
+      await _playAt(insertedAt);
     }
     return insertedAt;
   }
@@ -211,7 +246,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
     _tracks.insert(insertIndex, track);
     _emitQueue();
     if (_currentIndex == -1) {
-      await _loadTrackAtIndex(0, autoPlay: true);
+      await _playAt(0);
     }
     return insertIndex;
   }
@@ -234,7 +269,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
       final wasPlaying = _player.playing;
       _currentIndex = nextIdx;
       _emitQueue();
-      await _loadTrackAtIndex(nextIdx, autoPlay: wasPlaying);
+      await _playAt(nextIdx, autoPlay: wasPlaying);
     } else {
       if (index < _currentIndex) {
         _currentIndex -= 1;
@@ -313,6 +348,7 @@ class MyMuseAudioHandler extends BaseAudioHandler
 
   Future<void> setVolume(double value) async {
     final clamped = value.clamp(0.0, 1.0);
+    _userVolume = clamped;
     await _player.setVolume(clamped);
     _volumeController.add(clamped);
   }
@@ -340,9 +376,9 @@ class MyMuseAudioHandler extends BaseAudioHandler
   @override
   Future<void> play() async {
     if (currentTrack == null && _tracks.isNotEmpty) {
-      final playable = _findPlayableIndex(0, forward: true);
+      final playable = _findPlayableIndex(0);
       if (playable != -1) {
-        await _loadTrackAtIndex(playable, autoPlay: true);
+        await _playAt(playable);
       }
       return;
     }
@@ -369,33 +405,16 @@ class MyMuseAudioHandler extends BaseAudioHandler
   @override
   Future<void> skipToQueueItem(int index) async {
     if (index < 0 || index >= _tracks.length) return;
-    final target = _tracks[index];
-    if (_isFileDefinitelyMissing(target)) {
-      _noticeController.add(
-        PlaybackNotice(
-          trackId: target.id,
-          message: 'Missing file skipped: "${target.displayTitle}".',
-        ),
-      );
-      await _advanceSkippingUnplayable(fromIndex: index);
-      return;
-    }
-    await _loadTrackAtIndex(index, autoPlay: true);
+    await _playAt(index);
   }
 
   @override
   Future<void> skipToNext() async {
-    if (_tracks.isEmpty) return;
-    if (_repeatMode == RepeatModeOption.one) {
-      final next = _currentIndex + 1;
-      if (next < _tracks.length) {
-        await _loadTrackAtIndex(next, autoPlay: true);
-      } else {
-        await _loadTrackAtIndex(0, autoPlay: true);
-      }
-      return;
-    }
-    await _advanceSkippingUnplayable(fromIndex: _currentIndex);
+    // A manual skip leaves "repeat one" and wraps around the queue.
+    await _advanceSkippingUnplayable(
+      fromIndex: _currentIndex,
+      wrap: _repeatMode != RepeatModeOption.off,
+    );
   }
 
   @override
@@ -405,21 +424,15 @@ class MyMuseAudioHandler extends BaseAudioHandler
       await seek(Duration.zero);
       return;
     }
-    var idx = _currentIndex - 1;
-    if (idx < 0) {
-      if (_repeatMode == RepeatModeOption.all) {
-        idx = _tracks.length - 1;
-      } else {
-        await seek(Duration.zero);
-        return;
-      }
+    final start = _currentIndex;
+    final candidates =
+        _repeatMode == RepeatModeOption.all ? _tracks.length - 1 : start;
+    for (int offset = 1; offset <= candidates; offset++) {
+      final index = (start - offset) % _tracks.length;
+      if (_isUnplayable(_tracks[index])) continue;
+      if (await _loadTrackAtIndex(index, autoPlay: true)) return;
     }
-    final playable = _findPlayableIndex(idx, forward: false);
-    if (playable != -1) {
-      await _loadTrackAtIndex(playable, autoPlay: true);
-    } else {
-      await seek(Duration.zero);
-    }
+    await seek(Duration.zero);
   }
 
   @override
@@ -440,53 +453,61 @@ class MyMuseAudioHandler extends BaseAudioHandler
       _completedTrackController.add(current.id);
     }
     if (_repeatMode == RepeatModeOption.one && _currentIndex >= 0) {
-      _handlingTransition = true;
-      try {
-        await seek(Duration.zero);
-        await _player.play();
-      } finally {
-        _handlingTransition = false;
-      }
+      await seek(Duration.zero);
+      unawaited(_player.play());
       return;
     }
-    await _advanceSkippingUnplayable(fromIndex: _currentIndex);
+    await _advanceSkippingUnplayable(
+      fromIndex: _currentIndex,
+      wrap: _repeatMode == RepeatModeOption.all,
+    );
   }
 
-  Future<void> _advanceSkippingUnplayable({required int fromIndex}) async {
-    if (_handlingTransition || _tracks.isEmpty) return;
-    _handlingTransition = true;
-    try {
-      for (int offset = 1; offset <= _tracks.length; offset++) {
-        final rawNext = fromIndex + offset;
-        int candidate;
-        if (rawNext < _tracks.length) {
-          candidate = rawNext;
-        } else if (_repeatMode == RepeatModeOption.all) {
-          candidate = rawNext % _tracks.length;
-        } else {
-          await _player.pause();
-          await _player.seek(Duration.zero);
-          return;
-        }
-        final track = _tracks[candidate];
-        if (_isFileDefinitelyMissing(track) || track.isUnsupported) {
-          continue;
-        }
-        await _loadTrackAtIndex(candidate, autoPlay: true);
+  /// Plays the first playable track after [fromIndex], or stops at the queue end.
+  Future<void> _advanceSkippingUnplayable({
+    required int fromIndex,
+    required bool wrap,
+  }) async {
+    if (_tracks.isEmpty) return;
+    for (int offset = 1; offset <= _tracks.length; offset++) {
+      final next = fromIndex + offset;
+      if (next >= _tracks.length && !wrap) {
+        await _player.pause();
+        await seek(Duration.zero);
         return;
       }
-      _noticeController.add(
-        const PlaybackNotice(
-          message: 'No playable tracks remain in the queue.',
-        ),
+      final candidate = next % _tracks.length;
+      if (_isUnplayable(_tracks[candidate])) continue;
+      if (await _loadTrackAtIndex(candidate, autoPlay: true)) return;
+    }
+    _noticeController.add(
+      const PlaybackNotice(message: 'No playable tracks remain in the queue.'),
+    );
+    await _player.stop();
+  }
+
+  /// Loads the track at [index] and moves on to the next one if it cannot play.
+  Future<void> _playAt(
+    int index, {
+    bool autoPlay = true,
+    Duration initialPosition = Duration.zero,
+  }) async {
+    final loaded = await _loadTrackAtIndex(
+      index,
+      autoPlay: autoPlay,
+      initialPosition: initialPosition,
+    );
+    if (!loaded && autoPlay) {
+      await _advanceSkippingUnplayable(
+        fromIndex: index,
+        wrap: _repeatMode == RepeatModeOption.all,
       );
-      await _player.stop();
-    } finally {
-      _handlingTransition = false;
     }
   }
 
-  Future<void> _loadTrackAtIndex(
+  /// Returns false only if the track cannot be played. A load that a newer
+  /// request replaced returns true, so callers do not skip ahead.
+  Future<bool> _loadTrackAtIndex(
     int index, {
     required bool autoPlay,
     Duration initialPosition = Duration.zero,
@@ -499,66 +520,63 @@ class MyMuseAudioHandler extends BaseAudioHandler
           message: 'Skipped missing file: "${track.displayTitle}".',
         ),
       );
-      return;
+      return false;
     }
 
+    final token = ++_loadToken;
     _currentIndex = index;
     _emitCurrentTrack();
 
-    final uri = _resolvePlayableUri(track);
+    final failure = _loadFailure = Completer<void>();
     try {
-      await _player.setAudioSource(
-        AudioSource.uri(uri, tag: _toMediaItem(track)),
-        initialPosition: initialPosition,
-      );
-      mediaItem.add(_toMediaItem(track, overrideDuration: _player.duration));
-      if (autoPlay) {
-        await _player.play();
-      }
-    } on PlayerException catch (e) {
-      final name = track.filePath != null
-          ? p.basename(track.filePath!)
-          : track.displayTitle;
-      _noticeController.add(
-        PlaybackNotice(
-          trackId: track.id,
-          isUnsupported: true,
-          message: 'Unsupported or unreadable file "$name": ${e.message ?? "codec error"}',
+      await Future.any([
+        _player.setAudioSource(
+          AudioSource.uri(_resolvePlayableUri(track), tag: _toMediaItem(track)),
+          initialPosition: initialPosition,
         ),
-      );
-      if (autoPlay && _tracks.length > 1) {
-        await _advanceSkippingUnplayable(fromIndex: index);
-      }
+        failure.future,
+      ]);
+    } on PlayerInterruptedException {
+      return true;
     } catch (e) {
+      if (token != _loadToken) return true;
       final name = track.filePath != null
           ? p.basename(track.filePath!)
           : track.displayTitle;
+      final reason = e is PlayerException ? (e.message ?? 'codec error') : '$e';
       _noticeController.add(
         PlaybackNotice(
           trackId: track.id,
           isUnsupported: true,
-          message: 'Could not open "$name": $e',
+          message: 'Unsupported or unreadable file "$name": $reason',
         ),
       );
-      if (autoPlay && _tracks.length > 1) {
-        await _advanceSkippingUnplayable(fromIndex: index);
-      }
+      // After a failed file the Windows player may never open the next one.
+      // Stopping releases it, and the next load gets a new player.
+      if (Platform.isWindows) await _player.stop();
+      return false;
     }
+
+    if (token != _loadToken) return true;
+    _readyToken = token;
+    mediaItem.add(_toMediaItem(track, overrideDuration: _player.duration));
+    if (autoPlay) {
+      // On Android this future completes only when playback pauses or ends.
+      unawaited(_player.play());
+    }
+    return true;
   }
 
-  int _findPlayableIndex(int start, {required bool forward}) {
-    if (_tracks.isEmpty) return -1;
-    final step = forward ? 1 : -1;
+  int _findPlayableIndex(int start) {
     for (int i = 0; i < _tracks.length; i++) {
-      final idx = (start + (i * step)) % _tracks.length;
-      final normalized = idx < 0 ? idx + _tracks.length : idx;
-      if (!_isFileDefinitelyMissing(_tracks[normalized]) &&
-          !_tracks[normalized].isUnsupported) {
-        return normalized;
-      }
+      final index = (start + i) % _tracks.length;
+      if (!_isUnplayable(_tracks[index])) return index;
     }
     return -1;
   }
+
+  bool _isUnplayable(TrackEntry track) =>
+      track.isUnsupported || _isFileDefinitelyMissing(track);
 
   bool _isFileDefinitelyMissing(TrackEntry track) {
     if (track.isMissing) return true;

@@ -40,8 +40,12 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // This also runs before the window is created, without a controller.
   if (flutter_controller_) {
-    flutter_controller_ = nullptr;
+    // Destroying the engine crashes: the destructor of audio_service_win 0.1.0
+    // uses the engine's messenger, which is already gone. The app saves its
+    // state while it runs, so end the process without the teardown.
+    ::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);
   }
 
   Win32Window::OnDestroy();

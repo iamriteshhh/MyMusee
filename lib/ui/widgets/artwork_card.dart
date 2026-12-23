@@ -27,8 +27,7 @@ class ArtworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
-    final hasFile =
-        imagePath != null && imagePath!.isNotEmpty && File(imagePath!).existsSync();
+    final hasFile = imagePath != null && imagePath!.isNotEmpty;
 
     Widget content;
     if (isLikedCollection) {
@@ -57,6 +56,9 @@ class ArtworkCard extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
+          // Decode near display size; twice for covers that are not square.
+          cacheWidth:
+              (size * 2 * MediaQuery.devicePixelRatioOf(context)).round(),
           errorBuilder: (_, _, _) => _fallback(radius),
         ),
       );

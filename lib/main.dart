@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart'
+    show JustAudioPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +22,7 @@ import 'services/audio_handler.dart';
 import 'services/folder_picker.dart';
 import 'services/library_scanner.dart';
 import 'services/tag_service.dart';
+import 'services/windows_audio_platform.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +37,7 @@ Future<void> main() async {
   final scanner = LibraryScannerService(tagService, artworkCache);
   final picker = FolderPickerService();
 
+  if (Platform.isWindows) JustAudioPlatform.instance = WindowsAudioPlatform();
   final audioHandler = await AudioService.init<MyMuseAudioHandler>(
     builder: MyMuseAudioHandler.new,
     config: const AudioServiceConfig(
@@ -45,9 +52,15 @@ Future<void> main() async {
   final statsController = StatsController(statsRepo);
 
   late final LibraryController libraryController;
-  late final PlaybackController playbackController;
 
-  playbackController = PlaybackController(
+  final playlistController = PlaylistController(
+    playlistRepo,
+    picker,
+    artworkCache,
+    onLikesChanged: () => libraryController.reloadTracks(),
+  );
+
+  final playbackController = PlaybackController(
     db: db,
     libraryRepository: libraryRepo,
     statsRepository: statsRepo,
@@ -63,21 +76,17 @@ Future<void> main() async {
     picker: picker,
     tagService: tagService,
     artworkCache: artworkCache,
-    onTracksUpdated: playbackController.syncLatestTracks,
-  );
-
-  final playlistController = PlaylistController(
-    playlistRepo,
-    picker,
-    artworkCache,
-    onLikesChanged: libraryController.reloadTracks,
+    onTracksUpdated: (tracks) {
+      playbackController.syncLatestTracks(tracks);
+      unawaited(playlistController.refresh());
+    },
   );
 
   await themeController.load();
   await libraryController.initialize();
-  await playlistController.loadAll();
   await statsController.load();
-  await playbackController.restoreState();
+
+  AppLifecycleListener(onResume: libraryController.refreshPermission);
 
   runApp(
     MultiProvider(
@@ -91,4 +100,7 @@ Future<void> main() async {
       child: const MyMuseApp(),
     ),
   );
+
+  // After the first frame request: a slow or broken file must not block startup.
+  unawaited(playbackController.restoreState());
 }

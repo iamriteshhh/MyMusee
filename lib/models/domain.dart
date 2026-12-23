@@ -150,6 +150,11 @@ class TrackEntry {
   final int? playlistAddedAtMs;
   final int? playlistPosition;
 
+  /// Raw values for edit fields and file writing: empty stays empty.
+  String get editableTitle => (overrideTitle ?? title).trim();
+  String get editableArtist => (overrideArtist ?? artist).trim();
+  String get editableAlbum => (overrideAlbum ?? album).trim();
+
   String get displayTitle {
     final value = (overrideTitle ?? title).trim();
     return value.isEmpty ? 'Untitled track' : value;

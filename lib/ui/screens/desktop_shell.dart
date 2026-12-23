@@ -125,54 +125,56 @@ class _DesktopShellState extends State<DesktopShell> {
                 _rightPanel != RightPanelTab.none && constraints.maxWidth >= 760;
 
             return Scaffold(
-              body: Column(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        _Sidebar(
-                          collapsed: collapsed,
-                          section: _section,
-                          onToggleCollapse: () => setState(
-                            () => _manualSidebarCollapsed = !collapsed,
-                          ),
-                          onSelect: (sec) => setState(() {
-                            _section = sec;
-                            if (sec == _DesktopSection.liked) {
-                              _openPlaylistId = kLikedSongsPlaylistId;
-                            } else if (sec != _DesktopSection.playlists) {
-                              _openPlaylistId = null;
-                            }
-                          }),
-                        ),
-                        Expanded(
-                          child: _buildMainContent(
-                            useDesktopTable: constraints.maxWidth >= 880,
-                          ),
-                        ),
-                        if (showSidePanel)
-                          Container(
-                            width: 310,
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerLow,
-                              border: Border(
-                                left: BorderSide(color: scheme.outlineVariant),
-                              ),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _Sidebar(
+                            collapsed: collapsed,
+                            section: _section,
+                            onToggleCollapse: () => setState(
+                              () => _manualSidebarCollapsed = !collapsed,
                             ),
-                            child: _rightPanel == RightPanelTab.queue
-                                ? const QueuePanel()
-                                : const LyricsPanel(),
+                            onSelect: (sec) => setState(() {
+                              _section = sec;
+                              if (sec == _DesktopSection.liked) {
+                                _openPlaylistId = kLikedSongsPlaylistId;
+                              } else if (sec != _DesktopSection.playlists) {
+                                _openPlaylistId = null;
+                              }
+                            }),
                           ),
-                      ],
+                          Expanded(
+                            child: _buildMainContent(
+                              useDesktopTable: constraints.maxWidth >= 880,
+                            ),
+                          ),
+                          if (showSidePanel)
+                            Container(
+                              width: 310,
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow,
+                                border: Border(
+                                  left: BorderSide(color: scheme.outlineVariant),
+                                ),
+                              ),
+                              child: _rightPanel == RightPanelTab.queue
+                                  ? const QueuePanel()
+                                  : const LyricsPanel(),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  DesktopPlaybackBar(
-                    activePanel: _rightPanel,
-                    onTogglePanel: _toggleRightPanel,
-                    onOpenNowPlaying: _openNowPlaying,
-                    onOpenDetails: _openDetails,
-                  ),
-                ],
+                    DesktopPlaybackBar(
+                      activePanel: _rightPanel,
+                      onTogglePanel: _toggleRightPanel,
+                      onOpenNowPlaying: _openNowPlaying,
+                      onOpenDetails: _openDetails,
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -250,7 +252,12 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+            padding: EdgeInsets.fromLTRB(
+              collapsed ? 4 : 12,
+              14,
+              collapsed ? 4 : 12,
+              10,
+            ),
             child: Row(
               mainAxisAlignment: collapsed
                   ? MainAxisAlignment.center

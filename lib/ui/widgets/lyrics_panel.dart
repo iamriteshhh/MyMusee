@@ -66,7 +66,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
     }
 
     final lyrics = track.effectiveLyrics;
-    final sourceLabel = track.overrideLyrics != null
+    final sourceLabel = lyrics == null
+        ? null
+        : track.overrideLyrics != null
         ? 'Saved in MyMuse'
         : (track.embeddedLyrics != null && track.embeddedLyrics!.trim().isNotEmpty)
             ? 'Embedded in audio file'

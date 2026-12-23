@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/foundation.dart';
 
 import '../data/app_database.dart';
@@ -67,6 +68,20 @@ class LibraryController extends ChangeNotifier {
           t.displayArtist.toLowerCase().contains(q) ||
           t.displayAlbum.toLowerCase().contains(q);
     }).toList();
+  }
+
+  /// Songs of one album in track order, then by title.
+  List<TrackEntry> tracksForAlbum(String album) {
+    final list = sortTracks(
+      _tracks.where((t) => t.displayAlbum == album).toList(),
+      TrackSortOption.titleAsc,
+    );
+    mergeSort(
+      list,
+      compare: (a, b) =>
+          (a.trackNumber ?? 9999).compareTo(b.trackNumber ?? 9999),
+    );
+    return list;
   }
 
   List<AlbumSummary> get albums {
@@ -154,12 +169,32 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<AppPermissionStatus> requestPermission() async {
+    final before = _permissionStatus;
     _permissionStatus = await _scanner.requestPermission();
+    if (before == AppPermissionStatus.permanentlyDenied &&
+        _permissionStatus == AppPermissionStatus.permanentlyDenied) {
+      // Android shows no dialog any more; only the settings screen can help.
+      await _scanner.openAppSettings();
+    }
     if (Platform.isAndroid && _permissionStatus == AppPermissionStatus.granted) {
       _androidAvailableFolders = await _scanner.listAndroidFolders();
     }
     notifyListeners();
     return _permissionStatus;
+  }
+
+  /// Picks up a permission change made in Android settings while in background.
+  Future<void> refreshPermission() async {
+    if (!Platform.isAndroid) return;
+    final granted =
+        await _scanner.checkPermission() == AppPermissionStatus.granted;
+    if (granted == (_permissionStatus == AppPermissionStatus.granted)) return;
+    _permissionStatus =
+        granted ? AppPermissionStatus.granted : AppPermissionStatus.denied;
+    if (granted) {
+      _androidAvailableFolders = await _scanner.listAndroidFolders();
+    }
+    notifyListeners();
   }
 
   Future<void> completeFirstRun() async {
@@ -260,6 +295,9 @@ class LibraryController extends ChangeNotifier {
         await completeFirstRun();
       }
       return report;
+    } catch (e) {
+      _lastScanSummary = 'Scan failed: $e';
+      return null;
     } finally {
       _scanProgress = const ScanProgress.idle();
       notifyListeners();
@@ -316,11 +354,15 @@ class LibraryController extends ChangeNotifier {
     String? artworkPath,
     bool updateArtwork = false,
   }) async {
+    final base = _tracks.firstWhereOrNull((t) => t.id == trackId);
+    // Text equal to the file tag is not an edit; later tag changes must show.
+    String? edited(String value, String? tag) =>
+        value.trim() == tag?.trim() ? null : value;
     await _repo.saveTrackOverrides(
       trackId: trackId,
-      title: title,
-      artist: artist,
-      album: album,
+      title: edited(title, base?.title),
+      artist: edited(artist, base?.artist),
+      album: edited(album, base?.album),
       artworkPath: artworkPath,
       updateMetadata: true,
       updateArtwork: updateArtwork,
@@ -352,6 +394,9 @@ class LibraryController extends ChangeNotifier {
     if (meta == null || !meta.success) return null;
     final found = meta.lyrics.trim();
     if (found.isEmpty) return null;
+    if (track.overrideLyrics != null) {
+      await _repo.saveTrackOverrides(trackId: track.id, updateLyrics: true);
+    }
     await _repo.syncTrackBaseTagsAfterFileWrite(
       trackId: track.id,
       title: track.title,
@@ -368,12 +413,17 @@ class LibraryController extends ChangeNotifier {
 
   /// Writes confirmed tags into the audio file itself and updates the base DB row on success.
   Future<TagWriteResult> writeTrackTagsToFile(TrackEntry track) async {
+    // Never the display values: those contain placeholders like "Unknown artist".
+    final title = track.editableTitle;
+    final artist = track.editableArtist;
+    final album = track.editableAlbum;
+    final lyrics = track.overrideLyrics ?? track.embeddedLyrics;
     final res = await _tagService.writeTags(
       pathOrUri: track.localPathOrUri,
-      title: track.displayTitle,
-      artist: track.displayArtist,
-      album: track.displayAlbum,
-      lyrics: track.effectiveLyrics,
+      title: title,
+      artist: artist,
+      album: album,
+      lyrics: lyrics,
       newArtworkPath: track.overrideArtworkPath,
     );
     if (res.success) {
@@ -389,10 +439,10 @@ class LibraryController extends ChangeNotifier {
       }
       await _repo.syncTrackBaseTagsAfterFileWrite(
         trackId: track.id,
-        title: track.displayTitle,
-        artist: track.displayArtist,
-        album: track.displayAlbum,
-        lyrics: track.effectiveLyrics,
+        title: title,
+        artist: artist,
+        album: album,
+        lyrics: lyrics,
         artworkPath: track.overrideArtworkPath,
         sizeBytes: size,
         modifiedMs: mod,

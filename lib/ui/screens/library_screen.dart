@@ -49,7 +49,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final likedSummary = playlists.findById(kLikedSongsPlaylistId);
     final tracks = library.sortedTracks;
 
-    return Column(
+    final content = Column(
       children: [
         _buildHeader(context, library, scheme),
         if (library.scanProgress.isScanning) _buildScanBanner(context, library, scheme),
@@ -77,6 +77,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 },
         ),
       ],
+    );
+
+    return PopScope(
+      canPop: _selectedAlbum == null && _selectedArtist == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          _selectedAlbum = null;
+          _selectedArtist = null;
+        });
+      },
+      child: content,
     );
   }
 
@@ -239,7 +251,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 await library.startScan();
               }
             },
-            child: const Text('Grant'),
+            child: Text(
+              library.permissionStatus == AppPermissionStatus.permanentlyDenied
+                  ? 'Open settings'
+                  : 'Grant',
+            ),
           ),
         ],
       ),
@@ -427,9 +443,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     PlaylistController playlists,
   ) {
     if (_selectedAlbum != null) {
-      final list = library.allTracks
-          .where((t) => t.displayAlbum == _selectedAlbum)
-          .toList();
+      final list = library.tracksForAlbum(_selectedAlbum!);
       return Column(
         children: [
           ListTile(

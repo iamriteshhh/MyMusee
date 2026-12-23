@@ -80,6 +80,15 @@ class LibraryScannerService {
     }
   }
 
+  Future<void> openAppSettings() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('openAppSettings');
+    } catch (_) {
+      // The settings screen is unavailable; the banner text still explains it.
+    }
+  }
+
   Future<List<String>> listAndroidFolders() async {
     if (!Platform.isAndroid) return const [];
     try {
@@ -179,7 +188,8 @@ class LibraryScannerService {
       final addedMs = (m['addedMs'] as num?)?.toInt() ??
           DateTime.now().millisecondsSinceEpoch;
       final year = (m['year'] as num?)?.toInt();
-      final trackNum = (m['trackNumber'] as num?)?.toInt();
+      // MediaStore stores disc 1, track 3 as 1003.
+      final trackNum = ((m['trackNumber'] as num?)?.toInt() ?? 0) % 1000;
       final format = filePath != null && filePath.isNotEmpty
           ? p.extension(filePath).replaceAll('.', '').toUpperCase()
           : null;
@@ -196,7 +206,7 @@ class LibraryScannerService {
           durationMs: durationMs,
           dateAddedMs: addedMs > 0 ? addedMs : DateTime.now().millisecondsSinceEpoch,
           year: (year != null && year > 0) ? year : null,
-          trackNumber: (trackNum != null && trackNum > 0) ? trackNum : null,
+          trackNumber: trackNum > 0 ? trackNum : null,
           artworkPath: artPath,
           format: format,
         ),
@@ -371,31 +381,38 @@ List<_WalkedFile> _walkFoldersSync(List<String> folders) {
   final seen = <String>{};
   final files = <_WalkedFile>[];
 
-  for (final root in folders) {
-    final dir = Directory(root);
-    if (!dir.existsSync()) continue;
+  // Folders are listed one at a time: a recursive listSync stops at the first
+  // folder it may not read, and every later track would look missing.
+  final pending = [for (final root in folders) Directory(root)];
+  while (pending.isNotEmpty) {
+    final List<FileSystemEntity> children;
     try {
-      for (final entity in dir.listSync(recursive: true, followLinks: false)) {
-        if (entity is! File) continue;
-        final ext = p.extension(entity.path).toLowerCase();
-        if (!kSupportedAudioExtensions.contains(ext)) continue;
-        final key = entity.path.replaceAll('\\', '/').toLowerCase();
-        if (!seen.add(key)) continue;
-        try {
-          final stat = entity.statSync();
-          files.add(
-            _WalkedFile(
-              path: entity.path,
-              sizeBytes: stat.size,
-              modifiedMs: stat.modified.millisecondsSinceEpoch,
-            ),
-          );
-        } catch (_) {
-          // Skip unreadable files without failing the entire library walk.
-        }
-      }
+      children = pending.removeLast().listSync(followLinks: false);
     } catch (_) {
-      // Skip inaccessible folders cleanly.
+      continue;
+    }
+    for (final entity in children) {
+      if (entity is Directory) {
+        pending.add(entity);
+        continue;
+      }
+      if (entity is! File) continue;
+      final ext = p.extension(entity.path).toLowerCase();
+      if (!kSupportedAudioExtensions.contains(ext)) continue;
+      final key = entity.path.replaceAll('\\', '/').toLowerCase();
+      if (!seen.add(key)) continue;
+      try {
+        final stat = entity.statSync();
+        files.add(
+          _WalkedFile(
+            path: entity.path,
+            sizeBytes: stat.size,
+            modifiedMs: stat.modified.millisecondsSinceEpoch,
+          ),
+        );
+      } catch (_) {
+        // Skip unreadable files without failing the entire library walk.
+      }
     }
   }
   return files;

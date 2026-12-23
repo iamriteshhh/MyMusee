@@ -30,6 +30,14 @@ class PlaylistController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads summaries and every opened playlist after the library changed.
+  Future<void> refresh() async {
+    for (final id in _playlistTracks.keys.toList()) {
+      _playlistTracks[id] = await _repo.loadPlaylistTracks(id);
+    }
+    await loadAll();
+  }
+
   PlaylistSummary? findById(String id) {
     for (final p in _playlists) {
       if (p.id == id) return p;

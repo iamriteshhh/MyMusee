@@ -166,9 +166,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 '${al.artist} · ${al.trackCount} songs',
                               ),
                               onTap: () {
-                                final songs = library.allTracks
-                                    .where((t) => t.displayAlbum == al.name)
-                                    .toList();
+                                final songs = library.tracksForAlbum(al.name);
                                 if (songs.isNotEmpty) {
                                   playback.playFromList(songs, 0);
                                 }

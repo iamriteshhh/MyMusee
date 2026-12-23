@@ -103,7 +103,7 @@ class _PhoneShellState extends State<PhoneShell> {
             ),
     };
 
-    return Scaffold(
+    final shell = Scaffold(
       body: SafeArea(
         bottom: false,
         child: body,
@@ -140,6 +140,22 @@ class _PhoneShellState extends State<PhoneShell> {
           ],
         ),
       ),
+    );
+
+    return PopScope(
+      // System back closes the open playlist, then returns to Library.
+      canPop: _tabIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _tabIndex == 0) return;
+        setState(() {
+          if (_openPlaylistId != null) {
+            _openPlaylistId = null;
+          } else {
+            _tabIndex = 0;
+          }
+        });
+      },
+      child: shell,
     );
   }
 }

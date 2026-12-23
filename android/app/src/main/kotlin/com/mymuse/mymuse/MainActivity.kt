@@ -2,6 +2,7 @@ package com.mymuse.mymuse
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Size
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -38,6 +40,15 @@ class MainActivity : AudioServiceActivity() {
                 when (call.method) {
                     "checkAudioPermission" -> result.success(getAudioPermissionStatus())
                     "requestAudioPermission" -> handleRequestAudioPermission(result)
+                    "openAppSettings" -> {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null),
+                            ),
+                        )
+                        result.success(null)
+                    }
                     "cancelScan" -> {
                         scanCancelled.set(true)
                         result.success(null)

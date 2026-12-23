@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -72,122 +74,142 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         horizontal: 24,
                         vertical: 16,
                       ),
-                      child: Column(
-                        children: [
-                          const Spacer(),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final artSize = constraints.maxWidth.clamp(180.0, 320.0);
-                              return ArtworkCard(
-                                imagePath: track.effectiveArtworkPath,
-                                seedText: track.displayAlbum,
-                                size: artSize,
-                                borderRadius: 24,
-                              );
-                            },
-                          ),
-                          const Spacer(),
-                          Row(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final controls = <Widget>[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        track.displayTitle,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineSmall
+                                            ?.copyWith(fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${track.displayArtist} · ${track.displayAlbum}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                                color: scheme.onSurfaceVariant),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: track.isLiked
+                                      ? 'Remove from Liked Songs'
+                                      : 'Like song',
+                                  iconSize: 28,
+                                  onPressed: () => playlists.toggleLike(track.id),
+                                  icon: Icon(
+                                    track.isLiked
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    color: track.isLiked ? scheme.primary : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            ValueListenableBuilder(
+                              valueListenable: playback.positionNotifier,
+                              builder: (context, _, _) =>
+                                  _buildSeekBar(context, playback),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                IconButton(
+                                  tooltip: playback.repeatMode.label,
+                                  iconSize: 26,
+                                  onPressed: playback.cycleRepeat,
+                                  icon: Icon(
+                                    playback.repeatMode == RepeatModeOption.one
+                                        ? Icons.repeat_one_rounded
+                                        : Icons.repeat_rounded,
+                                    color: playback.repeatMode ==
+                                            RepeatModeOption.off
+                                        ? scheme.onSurfaceVariant
+                                        : scheme.primary,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Previous track',
+                                  iconSize: 36,
+                                  onPressed: playback.previous,
+                                  icon: const Icon(Icons.skip_previous_rounded),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    shape: const CircleBorder(),
+                                    padding: const EdgeInsets.all(18),
+                                  ),
+                                  onPressed: playback.togglePlayPause,
+                                  child: Icon(
+                                    playback.isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 36,
+                                    semanticLabel:
+                                        playback.isPlaying ? 'Pause' : 'Play',
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next track',
+                                  iconSize: 36,
+                                  onPressed: playback.next,
+                                  icon: const Icon(Icons.skip_next_rounded),
+                                ),
+                                IconButton(
+                                  tooltip: 'Open song details',
+                                  iconSize: 26,
+                                  onPressed: () => widget.onOpenDetails(track),
+                                  icon: const Icon(Icons.edit_note_rounded),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ];
+                          // Landscape phones have no room for the artwork.
+                          if (box.maxHeight < 420) {
+                            return SingleChildScrollView(
+                              child: Column(children: controls),
+                            );
+                          }
+                          return Column(
                             children: [
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      track.displayTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineSmall
-                                          ?.copyWith(fontWeight: FontWeight.w700),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) => Center(
+                                    child: ArtworkCard(
+                                      imagePath: track.effectiveArtworkPath,
+                                      seedText: track.displayAlbum,
+                                      size: math.min(
+                                        320,
+                                        constraints.biggest.shortestSide,
+                                      ),
+                                      borderRadius: 24,
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${track.displayArtist} · ${track.displayAlbum}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                              color: scheme.onSurfaceVariant),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                              IconButton(
-                                tooltip: track.isLiked
-                                    ? 'Remove from Liked Songs'
-                                    : 'Like song',
-                                iconSize: 28,
-                                onPressed: () => playlists.toggleLike(track.id),
-                                icon: Icon(
-                                  track.isLiked
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
-                                  color: track.isLiked ? scheme.primary : null,
-                                ),
-                              ),
+                              const SizedBox(height: 16),
+                              ...controls,
                             ],
-                          ),
-                          const SizedBox(height: 20),
-                          _buildSeekBar(context, playback),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              IconButton(
-                                tooltip: playback.repeatMode.label,
-                                iconSize: 26,
-                                onPressed: playback.cycleRepeat,
-                                icon: Icon(
-                                  playback.repeatMode == RepeatModeOption.one
-                                      ? Icons.repeat_one_rounded
-                                      : Icons.repeat_rounded,
-                                  color: playback.repeatMode ==
-                                          RepeatModeOption.off
-                                      ? scheme.onSurfaceVariant
-                                      : scheme.primary,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Previous track',
-                                iconSize: 36,
-                                onPressed: playback.previous,
-                                icon: const Icon(Icons.skip_previous_rounded),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  shape: const CircleBorder(),
-                                  padding: const EdgeInsets.all(18),
-                                ),
-                                onPressed: playback.togglePlayPause,
-                                child: Icon(
-                                  playback.isPlaying
-                                      ? Icons.pause_rounded
-                                      : Icons.play_arrow_rounded,
-                                  size: 36,
-                                  semanticLabel:
-                                      playback.isPlaying ? 'Pause' : 'Play',
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Next track',
-                                iconSize: 36,
-                                onPressed: playback.next,
-                                icon: const Icon(Icons.skip_next_rounded),
-                              ),
-                              IconButton(
-                                tooltip: 'Open song details',
-                                iconSize: 26,
-                                onPressed: () => widget.onOpenDetails(track),
-                                icon: const Icon(Icons.edit_note_rounded),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                        ],
+                          );
+                        },
                       ),
                     ),
                   ),
